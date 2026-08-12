@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from typing import Any
 
 from custom_components.chore_calendar.const import ChoreStatus, ChoreType
 from custom_components.chore_calendar.models import BaseChore, OneshotChore
@@ -17,6 +18,7 @@ def _make_oneshot(
     grace_period_mins: int = 60,
     last_completed: datetime | None = None,
     created_at: datetime | None = None,
+    actions: list[dict[str, Any]] | None = None,
 ) -> OneshotChore:
     """Create a OneshotChore with test defaults."""
     return OneshotChore(
@@ -28,6 +30,7 @@ def _make_oneshot(
         grace_period=timedelta(minutes=grace_period_mins),
         last_completed=last_completed,
         created_at=created_at,
+        actions=actions if actions is not None else [],
     )
 
 
@@ -425,6 +428,26 @@ class TestExplicitSkip:
         assert chore.compute_next_due(due) == skipped
 
 
+class TestActions:
+    """OneshotChore actions defaults and isolation."""
+
+    def test_default_is_empty_list(self):
+        """Actions default to an empty list."""
+        chore = _make_oneshot()
+
+        assert chore.actions == []
+
+    def test_default_list_is_not_shared(self):
+        """Each OneshotChore gets its own actions list."""
+        first = _make_oneshot()
+        second = _make_oneshot()
+
+        first.actions.append({"action": "test.noop"})
+
+        assert first.actions == [{"action": "test.noop"}]
+        assert second.actions == []
+
+
 # ---------------------------------------------------------------------------
 # Storage round-trip
 # ---------------------------------------------------------------------------
@@ -496,6 +519,54 @@ class TestStorageRoundTrip:
         legacy_out.pop("terminal", None)
         restored_out = BaseChore.from_dict(legacy_out)
         assert restored_out.terminal is False
+
+    def test_round_trip_preserves_actions(self):
+        """to_dict / from_dict preserves one-shot actions."""
+        actions = [
+            {
+                "action": "climate.turn_on",
+                "target": {
+                    "entity_id": [
+                        "climate.soggiorno",
+                        "climate.cucina",
+                    ]
+                },
+            },
+            {
+                "action": "light.turn_off",
+                "target": {
+                    "entity_id": [
+                        "light.salone",
+                    ]
+                },
+            },
+        ]
+
+        chore = _make_oneshot(
+            due_datetime=datetime(2026, 4, 15, 12, 0, tzinfo=TZ),
+            actions=actions,
+        )
+
+        data = chore.to_dict()
+
+        assert data["schedule"]["actions"] == actions
+
+        restored = BaseChore.from_dict(data)
+
+        assert isinstance(restored, OneshotChore)
+        assert restored.actions == actions
+
+    def test_legacy_store_without_actions_loads_with_empty_actions(self):
+        """Older one-shot stores without actions load with an empty list."""
+        chore = _make_oneshot(due_datetime=datetime(2026, 4, 15, 12, 0, tzinfo=TZ))
+
+        data = chore.to_dict()
+        data["schedule"].pop("actions", None)
+
+        restored = BaseChore.from_dict(data)
+
+        assert isinstance(restored, OneshotChore)
+        assert restored.actions == []
 
 
 class TestPersistField:

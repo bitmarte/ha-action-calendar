@@ -310,6 +310,8 @@ def _apply_overlays(
             schedule["due_datetime"] = due.isoformat() if isinstance(due, datetime) else due
         if "persist" in obj:
             schedule["persist"] = bool(obj["persist"])
+        if "actions" in obj:
+            schedule["actions"] = list(obj["actions"])
 
     if ATTR_PENDING_PERIOD in data:
         chore_dict["pending_period_mins"] = _duration_to_mins(data[ATTR_PENDING_PERIOD])

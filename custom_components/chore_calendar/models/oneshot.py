@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Self
 
@@ -29,6 +29,7 @@ class OneshotChore(BaseChore):
     """
 
     due_datetime: datetime | None = None
+    actions: list[dict[str, Any]] = field(default_factory=list)
 
     def _anchor_due_at(self, now: datetime) -> datetime | None:
         """Return ``due_datetime`` directly — may be None for unscheduled chores."""
@@ -65,6 +66,7 @@ class OneshotChore(BaseChore):
         return {
             "due_datetime": self.due_datetime.isoformat() if self.due_datetime else None,
             "persist": self.persist,
+            "actions": self.actions,
         }
 
     @classmethod
@@ -85,4 +87,5 @@ class OneshotChore(BaseChore):
             **base,
             due_datetime=due_datetime,
             persist=bool(schedule.get("persist", False)),
+            actions=list(schedule.get("actions", [])),
         )
