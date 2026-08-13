@@ -200,6 +200,9 @@ create_item:
             persist:
               selector:
                 boolean:
+            actions:
+              selector:
+                action:
     pending_period:
       selector:
         duration:
@@ -398,6 +401,9 @@ update_item:
             persist:
               selector:
                 boolean:
+            actions:
+              selector:
+                action:
     oneshot:
       selector:
         object:

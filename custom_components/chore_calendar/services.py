@@ -68,6 +68,34 @@ ATTR_INTERVAL = "interval"
 ATTR_ONESHOT = "oneshot"
 ATTR_PENDING_PERIOD = "pending_period"
 ATTR_GRACE_PERIOD = "grace_period"
+ATTR_ACTIONS = "actions"
+ATTR_ACTION = "action"
+ATTR_TARGET = "target"
+ATTR_DATA = "data"
+
+# ---------------------------------------------------------------------------
+# One-shot/action schemas
+# ---------------------------------------------------------------------------
+
+ACTION_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_ACTION): cv.string,
+        vol.Optional(ATTR_TARGET): dict,
+        vol.Optional(ATTR_DATA): dict,
+    }
+)
+
+# incremental validator for ONESHOT_ACTIONS
+ONESHOT_ACTIONS_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_ACTIONS): [ACTION_SCHEMA],
+    },
+    extra=vol.ALLOW_EXTRA,
+)
+
+# ---------------------------------------------------------------------------
+# Service schemas
+# ---------------------------------------------------------------------------
 
 SERVICE_CREATE_SCHEMA = vol.Schema(
     {
@@ -78,7 +106,7 @@ SERVICE_CREATE_SCHEMA = vol.Schema(
         vol.Optional(ATTR_ASSIGNED_TO, default=[]): vol.All(cv.ensure_list, [cv.entity_id]),
         vol.Optional(ATTR_SCHEDULED): dict,
         vol.Optional(ATTR_INTERVAL): dict,
-        vol.Optional(ATTR_ONESHOT): dict,
+        vol.Optional(ATTR_ONESHOT): ONESHOT_ACTIONS_SCHEMA,
         vol.Optional(ATTR_PENDING_PERIOD): dict,
         vol.Optional(ATTR_GRACE_PERIOD): dict,
     }
@@ -95,7 +123,7 @@ SERVICE_UPDATE_SCHEMA = vol.Schema(
         vol.Optional(ATTR_ASSIGNED_TO): vol.All(cv.ensure_list, [cv.entity_id]),
         vol.Optional(ATTR_SCHEDULED): dict,
         vol.Optional(ATTR_INTERVAL): dict,
-        vol.Optional(ATTR_ONESHOT): dict,
+        vol.Optional(ATTR_ONESHOT): ONESHOT_ACTIONS_SCHEMA,
         vol.Optional(ATTR_PENDING_PERIOD): dict,
         vol.Optional(ATTR_GRACE_PERIOD): dict,
     }

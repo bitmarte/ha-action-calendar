@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+import voluptuous as vol
 
 from custom_components.chore_calendar.const import (
     CONF_LIST_NAME,
@@ -343,5 +344,137 @@ async def test_skip_completed_oneshot_raises(hass, config_entry):
             DOMAIN,
             "skip_item",
             {"entity_id": entity_id, "item": "DoneAlready"},
+            blocking=True,
+        )
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_create_oneshot_with_actions(hass, config_entry):
+    """create_item accepts actions on a oneshot."""
+    entity_id = await _setup(hass, config_entry)
+
+    actions = [
+        {
+            "action": "vacuum.start",
+            "target": {
+                "entity_id": "vacuum.roomba",
+            },
+            "data": {
+                "duration": 10,
+            },
+        },
+        {
+            "action": "notify.mobile_app_phone",
+            "data": {
+                "message": "Pulizia avviata",
+            },
+        },
+    ]
+
+    await hass.services.async_call(
+        DOMAIN,
+        "create_item",
+        {
+            "entity_id": entity_id,
+            "chore_name": "Pulire il pavimento",
+            "oneshot": {
+                "due_datetime": "2026-08-20T18:00:00-05:00",
+                "actions": actions,
+            },
+        },
+        blocking=True,
+    )
+
+    chore = _find_oneshot(config_entry.runtime_data.store, "Pulire il pavimento")
+
+    assert chore is not None
+    assert chore.actions == actions
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_update_oneshot_actions_preserves_due_datetime(hass, config_entry):
+    """update_item can replace actions without changing due_datetime."""
+    entity_id = await _setup(hass, config_entry)
+
+    due = datetime(2026, 6, 15, 12, 0, tzinfo=TZ)
+
+    await hass.services.async_call(
+        DOMAIN,
+        "create_item",
+        {
+            "entity_id": entity_id,
+            "chore_name": "Reschedulable actions",
+            "oneshot": {
+                "due_datetime": due.isoformat(),
+                "actions": [
+                    {
+                        "action": "vacuum.start",
+                    }
+                ],
+            },
+        },
+        blocking=True,
+    )
+
+    new_actions = [
+        {
+            "action": "vacuum.start",
+            "target": {
+                "entity_id": "vacuum.roomba",
+            },
+        },
+        {
+            "action": "notify.mobile_app_phone",
+            "data": {
+                "message": "Pulizia avviata",
+            },
+        },
+    ]
+
+    await hass.services.async_call(
+        DOMAIN,
+        "update_item",
+        {
+            "entity_id": entity_id,
+            "item": "Reschedulable actions",
+            "oneshot": {
+                "actions": new_actions,
+            },
+        },
+        blocking=True,
+    )
+
+    chore = _find_oneshot(
+        config_entry.runtime_data.store,
+        "Reschedulable actions",
+    )
+
+    assert chore is not None
+    assert chore.due_datetime == due
+    assert chore.actions == new_actions
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_create_oneshot_with_invalid_action_raises(hass, config_entry):
+    """create_item rejects an action without an action name."""
+    entity_id = await _setup(hass, config_entry)
+
+    with pytest.raises(vol.Invalid):
+        await hass.services.async_call(
+            DOMAIN,
+            "create_item",
+            {
+                "entity_id": entity_id,
+                "chore_name": "Invalid action",
+                "oneshot": {
+                    "actions": [
+                        {
+                            "target": {
+                                "entity_id": "vacuum.roomba",
+                            }
+                        }
+                    ],
+                },
+            },
             blocking=True,
         )
