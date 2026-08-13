@@ -9,7 +9,8 @@ import {
   mergeTimePart,
   renderDateTimeRow,
 } from "./datetime-row";
-import type { ChoreSelector, EnrichedChoreItem, HomeAssistant } from "../types";
+import type { ChoreAction, ChoreSelector, EnrichedChoreItem, HomeAssistant } from "../types";
+import "./chore-actions-editor";
 
 const DOMAIN = "chore_calendar";
 
@@ -235,6 +236,7 @@ export class ChoreEditDialog extends LitElement {
 
     if (item.chore_type === "oneshot") {
       data.due_datetime = sel.due_datetime ?? undefined;
+      data.actions = Array.isArray(sel.actions) ? structuredClone(sel.actions) : [];
     } else if (item.chore_type === "interval") {
       data.frequency = sel.frequency ?? "daily";
       data.interval = sel.interval ?? 1;
@@ -379,9 +381,17 @@ export class ChoreEditDialog extends LitElement {
             @value-changed=${this._onValueChanged}
           ></ha-form>
           ${this._data.chore_type === "scheduled"
-            ? this._renderDateTimeRow("dtstart", "Start:")
-            : this._data.chore_type === "oneshot"
-              ? this._renderDateTimeRow("due_datetime", "Due:")
+              ? this._renderDateTimeRow("dtstart", "Start:")
+              : this._data.chore_type === "oneshot"
+                ? this._renderDateTimeRow("due_datetime", "Due:")
+                : nothing}
+          ${this._data.chore_type === "oneshot"
+              ? html`
+                  <chore-actions-editor
+                    .actions=${this._data.actions ?? []}
+                    @actions-changed=${this._onActionsChanged}
+                  ></chore-actions-editor>
+                `
               : nothing}
           <ha-form
             .hass=${this.hass}
@@ -544,7 +554,16 @@ export class ChoreEditDialog extends LitElement {
     }
 
     if (type === "oneshot") {
-      payload.oneshot = { due_datetime: d.due_datetime ?? null, persist: !!d.persist };
+      const oneshot: Record<string, unknown> = {
+        due_datetime: d.due_datetime ?? null,
+        persist: !!d.persist,
+      };
+
+      if (Array.isArray(d.actions) && d.actions.length) {
+        oneshot.actions = d.actions;
+      }
+
+      payload.oneshot = oneshot;
     } else if (type === "interval") {
       const sel: Record<string, unknown> = { frequency: d.frequency, persist: !!d.persist };
       sel.interval = Number(d.interval ?? 1);
@@ -696,6 +715,13 @@ export class ChoreEditDialog extends LitElement {
     this.open = false;
     this.dispatchEvent(new CustomEvent("edit-dialog-closed", { bubbles: true, composed: true }));
   }
+
+  private _onActionsChanged = (ev: CustomEvent<{ actions: ChoreAction[] }>) => {
+    this._data = {
+      ...this._data,
+      actions: ev.detail.actions,
+    };
+  };
 }
 
 safeDefine("chore-edit-dialog", ChoreEditDialog);

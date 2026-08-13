@@ -53,8 +53,9 @@ export function resolveEntityConfig(
 const STATUS_ORDER: Record<ChoreStatus, number> = {
   overdue: 0,
   due: 1,
-  pending: 2,
-  completed: 3,
+  running: 2,
+  pending: 3,
+  completed: 4,
 };
 
 /** Sort chores into display order: by status group, then by time within group. */
@@ -246,6 +247,8 @@ export function getTimeText(item: EnrichedChoreItem, now: Date): string {
       return "Overdue";
     case "due":
       return "Due";
+    case "running":
+      return "Running";
     case "pending":
       if (item.next_due) {
         const diffMs = new Date(item.next_due).getTime() - now.getTime();
@@ -505,6 +508,7 @@ export function formatSchedule(
 export const SECTION_LABELS: Record<ChoreStatus, string> = {
   overdue: "Overdue",
   due: "Due",
+  running: "Running",
   pending: "Upcoming",
   completed: "Completed",
 };

@@ -15,6 +15,7 @@ export interface ChoreSelector {
   dtstart?: string;
   due_datetime?: string | null;
   persist?: boolean;
+  actions?: ChoreAction[];
 }
 
 /** Chore item as returned by chore_calendar.get_items service. */
@@ -34,7 +35,7 @@ export interface ChoreItem {
   selector?: ChoreSelector;
 }
 
-export type ChoreStatus = "completed" | "pending" | "due" | "overdue";
+export type ChoreStatus = "completed" | "running" | "pending" | "due" | "overdue";
 
 /** Per-entity config entry. */
 export interface EntityConfig {
@@ -150,4 +151,10 @@ export interface HassEvent {
 export interface HassEntity {
   state: string;
   attributes: Record<string, unknown>;
+}
+
+export interface ChoreAction {
+  action: string;
+  target?: Record<string, unknown>;
+  data?: Record<string, unknown>;
 }

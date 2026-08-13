@@ -8,6 +8,7 @@ import { getTimeText, handleChoreAction, hasAction, themeColorToCss } from "../u
 const STATUS_ICON: Record<ChoreStatus, string> = {
   overdue: "\u2717",  // ✗
   due: "\u25CF",      // ●
+  running: "\u25B6",  // ▶
   pending: "\u25CB",  // ○
   completed: "\u2713", // ✓
 };
