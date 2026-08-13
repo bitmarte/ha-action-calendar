@@ -124,6 +124,10 @@
         "persist": {
           "name": "Keep when finished",
           "description": "Keep the chore after completion; otherwise hide_completed_items deletes it."
+        },
+        "actions": {
+          "name": "Actions",
+          "description": "Actions to execute automatically when the chore becomes due."
         }
       }
     },
@@ -132,7 +136,8 @@
         "completed": "Completed",
         "due": "Due",
         "overdue": "Overdue",
-        "pending": "Pending"
+        "pending": "Pending",
+        "running": "Running"
       }
     }
   },
