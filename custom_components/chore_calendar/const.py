@@ -22,6 +22,7 @@ class ChoreStatus(StrEnum):
     """Status of a chore."""
 
     COMPLETED = "completed"
+    RUNNING = "running"
     DUE = "due"
     OVERDUE = "overdue"
     PENDING = "pending"
@@ -49,6 +50,7 @@ class ChoreEventSource(StrEnum):
     SKIP = "skip"  # skip_item service
     UPDATE = "update"  # update_item changed a field that flipped status
     TAG = "tag"  # tag_scanned listener auto-completion
+    ACTION = "action"  # action lister auto-completion by some actions
 
 
 # Attribute keys for sensor extra_state_attributes.

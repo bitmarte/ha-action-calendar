@@ -10,7 +10,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .const import DEFAULT_UPDATE_INTERVAL, DOMAIN, EVENT_STATUS_CHANGED, LOGGER, ChoreEventSource, ChoreStatus
-from .models import BaseChore
+from .models import BaseChore, OneshotChore
 from .store import ChoreStore
 
 
@@ -48,6 +48,50 @@ class ChoreCalendarCoordinator(DataUpdateCoordinator[dict[str, BaseChore]]):
         registry = er.async_get(self.hass)
         return registry.async_get_entity_id("calendar", DOMAIN, self.store.entry_id)
 
+    async def _execute_actions(self, chore: OneshotChore) -> bool:
+        """Execute all actions for a one-shot chore.
+
+        All actions are attempted even if one of them fails.
+        Returns True only when every action succeeds.
+        """
+        success = True
+
+        for index, action in enumerate(chore.actions, start=1):
+            action_name = action.get("action")
+
+            if not isinstance(action_name, str) or "." not in action_name:
+                success = False
+                LOGGER.error(
+                    "Invalid action %d for one-shot chore '%s' (%s): %s",
+                    index,
+                    chore.chore_name,
+                    chore.uid,
+                    action_name,
+                )
+                continue
+
+            domain, service = action_name.split(".", 1)
+
+            try:
+                await self.hass.services.async_call(
+                    domain,
+                    service,
+                    service_data=action.get("data"),
+                    target=action.get("target"),
+                    blocking=True,
+                )
+            except Exception:  # noqa: BLE001
+                success = False
+                LOGGER.exception(
+                    "Failed to execute action %d for one-shot chore '%s' (%s): %s",
+                    index,
+                    chore.chore_name,
+                    chore.uid,
+                    action_name,
+                )
+
+        return success
+
     async def _async_update_data(self) -> dict[str, BaseChore]:
         """Evaluate all chore statuses, fire events on transitions, and push the calendar listener invalidation.
 
@@ -66,6 +110,33 @@ class ChoreCalendarCoordinator(DataUpdateCoordinator[dict[str, BaseChore]]):
             current_status = chore.compute_status(now)
             previous_status = self._previous_statuses.get(uid)
             source = self._pending_sources.pop(uid, ChoreEventSource.SCHEDULE)
+
+            # automatic execution
+            if (
+                isinstance(chore, OneshotChore)
+                and chore.actions
+                and current_status == ChoreStatus.DUE
+                and previous_status != ChoreStatus.DUE
+                and not chore.actions_running
+                and not chore.actions_failed
+            ):
+                chore.actions_running = True
+                await self.store.async_update_chore(chore)
+
+                source = ChoreEventSource.ACTION
+
+                success = await self._execute_actions(chore)
+
+                chore.actions_running = False
+
+                if success:
+                    chore.apply_completion(now, None)
+                else:
+                    chore.actions_failed = True
+
+                await self.store.async_update_chore(chore)
+
+                current_status = chore.compute_status(now)
 
             if previous_status is not None and current_status != previous_status:
                 next_due = chore.compute_next_due(now)

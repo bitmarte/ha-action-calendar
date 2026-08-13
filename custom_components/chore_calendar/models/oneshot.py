@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Self
 
+from custom_components.chore_calendar.const import ChoreStatus
 from homeassistant.util import dt as dt_util
 
 from .base import BaseChore
@@ -30,6 +31,8 @@ class OneshotChore(BaseChore):
 
     due_datetime: datetime | None = None
     actions: list[dict[str, Any]] = field(default_factory=list)
+    actions_running: bool = False
+    actions_failed: bool = False
 
     def _anchor_due_at(self, now: datetime) -> datetime | None:
         """Return ``due_datetime`` directly — may be None for unscheduled chores."""
@@ -67,6 +70,8 @@ class OneshotChore(BaseChore):
             "due_datetime": self.due_datetime.isoformat() if self.due_datetime else None,
             "persist": self.persist,
             "actions": self.actions,
+            "actions_running": self.actions_running,
+            "actions_failed": self.actions_failed,
         }
 
     @classmethod
@@ -88,4 +93,16 @@ class OneshotChore(BaseChore):
             due_datetime=due_datetime,
             persist=bool(schedule.get("persist", False)),
             actions=list(schedule.get("actions", [])),
+            actions_running=bool(schedule.get("actions_running", False)),
+            actions_failed=bool(schedule.get("actions_failed", False)),
         )
+
+    def compute_status(self, now: datetime) -> ChoreStatus:
+        """Compute the oneshot status, including automatic action execution state."""
+        if self.terminal:
+            return ChoreStatus.COMPLETED
+        if self.actions_failed:
+            return ChoreStatus.OVERDUE
+        if self.actions_running:
+            return ChoreStatus.RUNNING
+        return super().compute_status(now)

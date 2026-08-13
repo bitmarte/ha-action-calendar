@@ -447,6 +447,88 @@ class TestActions:
         assert first.actions == [{"action": "test.noop"}]
         assert second.actions == []
 
+    def test_actions_running_status(self):
+        """A one-shot with actions running has RUNNING status."""
+        chore = _make_oneshot()
+        chore.actions = [{"action": "vacuum.start"}]
+        chore.actions_running = True
+
+        assert chore.compute_status(datetime(2026, 4, 15, 12, 0, tzinfo=TZ)) == ChoreStatus.RUNNING
+
+    def test_actions_failed_status(self):
+        """A failed automatic action leaves the one-shot overdue."""
+        chore = _make_oneshot(
+            due_datetime=datetime(2026, 4, 15, 12, 0, tzinfo=TZ),
+        )
+        chore.actions = [{"action": "vacuum.start"}]
+        chore.actions_failed = True
+
+        assert chore.compute_status(datetime(2026, 4, 15, 12, 0, tzinfo=TZ)) == ChoreStatus.OVERDUE
+
+    def test_terminal_status_overrides_action_state(self):
+        """Terminal completion takes precedence over automatic action state."""
+        chore = _make_oneshot()
+        chore.actions = [{"action": "vacuum.start"}]
+        chore.actions_running = True
+        chore.actions_failed = True
+        chore.terminal = True
+
+        assert chore.compute_status(datetime(2026, 4, 15, 12, 0, tzinfo=TZ)) == ChoreStatus.COMPLETED
+
+    def test_failed_actions_override_running_status(self):
+        """A failed action takes precedence over the RUNNING state."""
+        chore = _make_oneshot()
+        chore.actions = [{"action": "vacuum.start"}]
+        chore.actions_running = True
+        chore.actions_failed = True
+
+        assert chore.compute_status(datetime(2026, 4, 15, 12, 0, tzinfo=TZ)) == ChoreStatus.OVERDUE
+
+    def test_round_trip_preserves_actions_running(self):
+        """to_dict / from_dict preserves the actions running state."""
+        chore = _make_oneshot(
+            due_datetime=datetime(2026, 4, 15, 12, 0, tzinfo=TZ),
+            actions=[{"action": "vacuum.start"}],
+        )
+        chore.actions_running = True
+
+        data = chore.to_dict()
+        restored = BaseChore.from_dict(data)
+
+        assert isinstance(restored, OneshotChore)
+        assert restored.actions_running is True
+
+    def test_round_trip_preserves_actions_failed(self):
+        """to_dict / from_dict preserves the actions failed state."""
+        chore = _make_oneshot(
+            due_datetime=datetime(2026, 4, 15, 12, 0, tzinfo=TZ),
+            actions=[{"action": "vacuum.start"}],
+        )
+        chore.actions_failed = True
+
+        data = chore.to_dict()
+        restored = BaseChore.from_dict(data)
+
+        assert isinstance(restored, OneshotChore)
+        assert restored.actions_failed is True
+
+    def test_legacy_store_without_action_state_loads_with_defaults(self):
+        """Older one-shot stores without action state load with safe defaults."""
+        chore = _make_oneshot(
+            due_datetime=datetime(2026, 4, 15, 12, 0, tzinfo=TZ),
+            actions=[{"action": "vacuum.start"}],
+        )
+
+        data = chore.to_dict()
+        data["schedule"].pop("actions_running", None)
+        data["schedule"].pop("actions_failed", None)
+
+        restored = BaseChore.from_dict(data)
+
+        assert isinstance(restored, OneshotChore)
+        assert restored.actions_running is False
+        assert restored.actions_failed is False
+
 
 # ---------------------------------------------------------------------------
 # Storage round-trip
