@@ -100,6 +100,7 @@ export class ChoreEditDialog extends LitElement {
   @property({ attribute: false }) defaultTarget?: string;
 
   @state() private _data: FormData = {};
+  @state() private _actionsValid = true;
   @state() private _error?: string;
   @state() private _loading = false;
   @state() private _confirmDelete = false;
@@ -390,6 +391,7 @@ export class ChoreEditDialog extends LitElement {
                   <chore-actions-editor
                     .actions=${this._data.actions ?? []}
                     @actions-changed=${this._onActionsChanged}
+                    @actions-validation-changed=${this._onActionsValidationChanged}
                   ></chore-actions-editor>
                 `
               : nothing}
@@ -496,6 +498,11 @@ export class ChoreEditDialog extends LitElement {
   private _onValueChanged(e: CustomEvent<{ value: FormData }>) {
     const prev = this._data;
     const next = { ...e.detail.value };
+
+      if (prev.chore_type === "oneshot" && next.chore_type === "oneshot") {
+        next.actions = prev.actions;
+      }
+
     // Switching Interval → Scheduled can carry an interval-only frequency
     // ('minutely'/'hourly'); reset it to a valid scheduled frequency so the
     // Repeat dropdown isn't blank and the payload isn't rejected.
@@ -640,13 +647,49 @@ export class ChoreEditDialog extends LitElement {
 
   /** Client-side validation mirroring recurrence.py; returns an error or null. */
   private _validate(): string | null {
-    const d = this._data;
-    if (!String(d.chore_name ?? "").trim()) return "Name is required.";
-    const type = String(d.chore_type ?? "scheduled");
-    if (type !== "oneshot" && d.until && d.count) return "Set either an end date or a count, not both.";
-    if (!this.item && this.targets.length > 1 && !d.target_entity) return "Choose a list.";
-    return null;
-  }
+      const d = this._data;
+
+      if (!String(d.chore_name ?? "").trim()) {
+        return "Name is required.";
+      }
+
+      const type = String(d.chore_type ?? "scheduled");
+
+      if (type !== "oneshot" && d.until && d.count) {
+        return "Set either an end date or a count, not both.";
+      }
+
+      if (!this.item && this.targets.length > 1 && !d.target_entity) {
+        return "Choose a list.";
+      }
+
+      if (type === "oneshot" && Array.isArray(d.actions)) {
+        for (let i = 0; i < d.actions.length; i++) {
+          const action = d.actions[i] as ChoreAction;
+
+          if (!String(action.action ?? "").trim()) {
+            return `Action ${i + 1}: action is required.`;
+          }
+
+          for (const field of ["target", "data"] as const) {
+            const value = action[field];
+
+            if (
+              value !== undefined &&
+              (typeof value !== "object" || value === null || Array.isArray(value))
+            ) {
+              return `Action ${i + 1}: ${field} must be a JSON object.`;
+            }
+          }
+        }
+      }
+
+      if (type === "oneshot" && !this._actionsValid) {
+        return "Fix the invalid action JSON before saving.";
+      }
+
+      return null;
+    }
 
   private _target(): string | undefined {
     return (this._data.target_entity as string) ?? this.defaultTarget ?? this.item?.source_entity;
@@ -721,6 +764,12 @@ export class ChoreEditDialog extends LitElement {
       ...this._data,
       actions: ev.detail.actions,
     };
+  };
+
+  private _onActionsValidationChanged = (
+    ev: CustomEvent<{ valid: boolean }>,
+  ) => {
+    this._actionsValid = ev.detail.valid;
   };
 }
 

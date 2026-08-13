@@ -146,6 +146,7 @@ def schedule_to_selector(chore_type: str, schedule: dict[str, Any]) -> dict[str,
         return {
             "due_datetime": schedule.get("due_datetime"),
             "persist": bool(schedule.get("persist", False)),
+            "actions": list(schedule.get("actions", [])),
         }
     msg = f"Cannot build selector for unknown chore type {chore_type!r}"
     raise ValueError(msg)

@@ -1,10 +1,11 @@
-import { LitElement, html, css } from "lit";
-import { property } from "lit/decorators.js";
+import { LitElement, html, css, nothing } from "lit";
+import { property, state } from "lit/decorators.js";
 import type { ChoreAction } from "../types";
 import { safeDefine } from "../define";
 
 export class ChoreActionsEditor extends LitElement {
   @property({ attribute: false }) actions: ChoreAction[] = [];
+  @state() private _jsonErrors: Record<string, string | undefined> = {};
 
   static styles = css`
     .container {
@@ -58,10 +59,30 @@ export class ChoreActionsEditor extends LitElement {
       font-size: 12px;
     }
 
-    ha-textfield,
-    ha-textarea {
+    input,
+    textarea {
+      box-sizing: border-box;
       display: block;
       width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--divider-color);
+      border-radius: 4px;
+      background: var(--card-background-color);
+      color: var(--primary-text-color);
+      font: inherit;
+    }
+
+    textarea {
+      min-height: 100px;
+      resize: vertical;
+      font-family: monospace;
+      line-height: 1.4;
+    }
+
+    input:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--primary-color);
     }
 
     .json-error {
@@ -71,7 +92,42 @@ export class ChoreActionsEditor extends LitElement {
     }
 
     .add {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
       width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--primary-color);
+      border-radius: 4px;
+      background: transparent;
+      color: var(--primary-color);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .add:hover {
+      background: var(--secondary-background-color);
+    }
+
+    .remove {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--secondary-text-color);
+      font-size: 20px;
+      cursor: pointer;
+    }
+
+    .remove:hover {
+      background: var(--secondary-background-color);
+      color: var(--error-color);
     }
   `;
 
@@ -87,28 +143,32 @@ export class ChoreActionsEditor extends LitElement {
             <div class="action">
               <div class="action-header">
                 <span class="action-number">Action ${index + 1}</span>
-                <ha-icon-button
+                <button
+                  class="remove"
+                  type="button"
                   title="Remove action"
+                  aria-label="Remove action"
                   @click=${() => this._removeAction(index)}
                 >
-                  <ha-icon icon="mdi:delete-outline"></ha-icon>
-                </ha-icon-button>
+                  ×
+                </button>
               </div>
 
               <div class="field">
                 <span class="field-label">Action</span>
-                <ha-textfield
+                <input
+                  type="text"
                   .value=${action.action}
                   @input=${(ev: Event) =>
                     this._updateAction(index, {
                       action: (ev.target as HTMLInputElement).value,
                     })}
-                ></ha-textfield>
+                />
               </div>
 
               <div class="field">
                 <span class="field-label">Target (JSON)</span>
-                <ha-textarea
+                <textarea
                   .value=${this._formatJson(action.target)}
                   @change=${(ev: Event) =>
                     this._updateJsonField(
@@ -116,12 +176,15 @@ export class ChoreActionsEditor extends LitElement {
                       "target",
                       (ev.target as HTMLTextAreaElement).value,
                     )}
-                ></ha-textarea>
+                ></textarea>
+                ${this._jsonErrors[`${index}.target`]
+                  ? html`<div class="json-error">${this._jsonErrors[`${index}.target`]}</div>`
+                  : nothing}
               </div>
 
               <div class="field">
                 <span class="field-label">Data (JSON)</span>
-                <ha-textarea
+                <textarea
                   .value=${this._formatJson(action.data)}
                   @change=${(ev: Event) =>
                     this._updateJsonField(
@@ -129,16 +192,23 @@ export class ChoreActionsEditor extends LitElement {
                       "data",
                       (ev.target as HTMLTextAreaElement).value,
                     )}
-                ></ha-textarea>
+                ></textarea>
+                ${this._jsonErrors[`${index}.data`]
+                  ? html`<div class="json-error">${this._jsonErrors[`${index}.data`]}</div>`
+                  : nothing}
               </div>
             </div>
           `,
         )}
 
-        <ha-button class="add" @click=${this._addAction}>
-          <ha-icon icon="mdi:plus"></ha-icon>
+        <button
+          class="add"
+          type="button"
+          @click=${this._addAction}
+        >
+          +
           Add action
-        </ha-button>
+        </button>
       </div>
     `;
   }
@@ -153,8 +223,23 @@ export class ChoreActionsEditor extends LitElement {
   };
 
   private _removeAction(index: number) {
-    this._emitChange(this.actions.filter((_, i) => i !== index));
-  }
+      const actions = this.actions.filter((_, i) => i !== index);
+
+      const jsonErrors = Object.fromEntries(
+        Object.entries(this._jsonErrors)
+          .filter(([key]) => !key.startsWith(`${index}.`))
+          .map(([key, value]) => {
+            const [oldIndex, field] = key.split(".");
+            const numericIndex = Number(oldIndex);
+            const newIndex = numericIndex > index ? numericIndex - 1 : numericIndex;
+
+            return [`${newIndex}.${field}`, value];
+          }),
+      );
+
+      this._jsonErrors = jsonErrors;
+      this._emitChange(actions);
+    }
 
   private _updateAction(index: number, patch: Partial<ChoreAction>) {
     const actions = this.actions.map((action, i) =>
@@ -165,32 +250,56 @@ export class ChoreActionsEditor extends LitElement {
   }
 
   private _updateJsonField(
-    index: number,
-    field: "target" | "data",
-    value: string,
-  ) {
-    const trimmed = value.trim();
+      index: number,
+      field: "target" | "data",
+      value: string,
+    ) {
+      const key = `${index}.${field}`;
+      const trimmed = value.trim();
 
-    if (!trimmed) {
-      this._updateAction(index, {
-        [field]: undefined,
-      });
-      return;
-    }
-
-    try {
-      const parsed = JSON.parse(trimmed);
-
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-        throw new Error("Expected a JSON object");
+      if (!trimmed) {
+        this._setJsonError(key, undefined);
+        this._updateAction(index, {
+          [field]: undefined,
+        });
+        return;
       }
 
-      this._updateAction(index, {
-        [field]: parsed as Record<string, unknown>,
-      });
-    } catch {
-      // Keep the previous valid value until the user enters valid JSON.
+      try {
+        const parsed = JSON.parse(trimmed);
+
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          throw new Error("Expected a JSON object");
+        }
+
+        this._setJsonError(key, undefined);
+        this._updateAction(index, {
+          [field]: parsed as Record<string, unknown>,
+        });
+      } catch {
+        this._setJsonError(key, "Invalid JSON object.");
+      }
     }
+
+  private _setJsonError(key: string, error?: string) {
+    this._jsonErrors = {
+      ...this._jsonErrors,
+      [key]: error,
+    };
+
+    this._emitValidation();
+  }
+
+  private _emitValidation() {
+    const hasErrors = Object.values(this._jsonErrors).some(Boolean);
+
+    this.dispatchEvent(
+      new CustomEvent("actions-validation-changed", {
+        detail: { valid: !hasErrors },
+        bubbles: true,
+        composed: true,
+      }),
+    );
   }
 
   private _formatJson(value?: Record<string, unknown>): string {
