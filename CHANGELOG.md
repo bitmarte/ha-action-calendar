@@ -168,3 +168,12 @@
 
 * Core integration with **scheduled** and **interval** chore types, status state machines, persistent storage, a 60-second coordinator cycle, per-chore sensor entities, a per-list calendar entity, service-based CRUD, tag-scan auto-completion, status-transition events, translations, and diagnostics.
 * Lovelace card built with Lit 3 + TypeScript: unified timeline with status sections, per-entity color bars and exclude filters, `ha-dialog` detail pop-up with a complete button, tap/hold/double-tap gesture handling, and a full visual config editor.
+
+
+## Unreleased
+### Features
+
+* Add optional automatic Home Assistant actions to oneshot chores.
+* Execute ordered oneshot actions when the chore becomes due.
+* Add card editor support for oneshot actions with `action`, `target`, and `data`.
+* Treat action-driven oneshots as assigned to `Home Assistant`.

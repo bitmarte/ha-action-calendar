@@ -12,6 +12,7 @@ A Home Assistant custom integration for managing recurring household chores. Eac
 - **Calendar entity**: Read-only calendar per list showing every upcoming occurrence and recently completed chores
 - **Sensor entities**: One sensor per chore tracking its current status and attributes, providing simple access for custom dashboards and automations
 - **Custom Lovelace card**: Built-in timeline card with per-entity filtering, colors, a detail dialog, create/edit/delete dialogs, and configurable actions
+- **One-shot automations**: One-shot chores can execute one or more Home Assistant actions automatically when they become due. Actions support `action`, optional `target`, and optional `data`, and are persisted with the chore
 - **Tag scan auto-completion**: Assign HA tags to chores for scan-to-complete; shared tags automatically resolve to the correct chore based on completion windows
 - **Service-driven management**: Create, update, delete, and complete chores via service calls
 - **Flexible scheduling**: Calendar-grid recurrence (daily/weekly/monthly/yearly with weekday ordinals, month days, season windows, and end conditions), interval-based ("after N hours/days/months"), and oneshot (one-time tasks with optional due date) chore types
@@ -175,6 +176,24 @@ Non-recurring tasks with an optional due datetime. Unlike scheduled and interval
 | --- | --- | --- | --- |
 | `due_datetime` | no | — | When the chore is due. Omit to create an unscheduled chore that can be rescheduled later via `update_item`. |
 | `persist` | no | `false` | When `false`, the chore is deleted on the next `hide_completed_items` call once completed. When `true`, the chore stays in storage so it can be reactivated via `update_item` with a new `due_datetime`. |
+| `actions` | no | `[]` | Ordered list of Home Assistant actions executed automatically when the chore reaches `due`. Each action accepts `action`, optional `target`, and optional `data`. |
+
+#### Automatic actions
+
+A oneshot can optionally execute Home Assistant actions when it becomes due. Actions run in the order they are defined. Each action uses the same structure as a Home Assistant action:
+
+```yaml
+actions:
+  - action: light.turn_on
+    target:
+      entity_id: light.living_room
+  - action: notify.mobile_app_phone
+    data:
+      message: "The chore is due."
+```
+The action sequence is executed once when the oneshot reaches due. Actions are not retried automatically. If an action fails, the oneshot is not retried and follows the normal overdue/error handling defined by the integration.
+When a oneshot has one or more actions, the Lovelace card treats Home Assistant as the assignee instead of a person, because the chore is being executed automatically.
+When execution starts, the chore enters `running`. If all actions succeed, the chore is completed automatically. If any action fails, execution stops for that sequence, no automatic retry is attempted, and the chore enters `overdue`.
 
 Behaviors specific to oneshot:
 
@@ -250,6 +269,33 @@ data:
     due_datetime: "2026-04-15T10:00:00-04:00"
   pending_period:
     days: 7
+
+# Oneshot chore — automatically turn on a light when due
+action: chore_calendar.create_item
+data:
+  entity_id: calendar.daily_chores
+  chore_name: "Turn on Camera Light"
+  oneshot:
+    due_datetime: "2026-08-14T19:00:00+02:00"
+    actions:
+      - action: light.turn_on
+        target:
+          entity_id: light.luce_camera
+
+# Oneshot chore — execute multiple actions in order
+action: chore_calendar.create_item
+data:
+  entity_id: calendar.daily_chores
+  chore_name: "Evening Routine"
+  oneshot:
+    due_datetime: "2026-08-14T22:00:00+02:00"
+    actions:
+      - action: light.turn_on
+        target:
+          entity_id: light.living_room
+      - action: light.turn_off
+        target:
+          entity_id: light.kitchen
 
 # Unscheduled oneshot — ad-hoc todo, scheduled later via update_item
 action: chore_calendar.create_item

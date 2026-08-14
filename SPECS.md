@@ -239,7 +239,15 @@ File: `.storage/chore_calendar.{entry_id}` (one per list)
         "description": null,
         "schedule": {
           "due_datetime": "2026-04-15T10:00:00-04:00",
-          "persist": false
+          "persist": false,
+          "actions": [
+            {
+              "action": "light.turn_on",
+              "target": {
+                "entity_id": "light.living_room"
+              }
+            }
+          ]
         },
         "pending_period_mins": 10080,
         "grace_period_mins": 0,
@@ -266,6 +274,9 @@ Each item also carries the internal undo-slot fields (`previous_last_completed`,
 `terminal` is a top-level item field (default `false`) introduced in v3 alongside the period promotion. It encodes "current occurrence is satisfied and won't roll forward" — set by `apply_completion` for `OneshotChore`, and by `until`/`count` exhaustion for the recurring types. Stores written before the flag existed are backfilled at load time: a oneshot whose `last_completed` falls inside the current cycle's pending window comes back `terminal=true`. The legacy `previous_due_datetime` slot (used by an earlier "synthesize due_datetime on completion" rule) was dropped at the same time and is ignored on load.
 
 The recurrence-model work bumped storage twice: v3→v4 rewrote scheduled schedules from `{time, active_days}` to `{rrule, dtstart}` (the dtstart date anchored to `created_at`), and v4→v5 rewrote interval schedules from `{interval_mins}` to `{freq, interval}` via the largest exactly-dividing unit (lossless). All other recurrence-era fields (`description`, `completion_count`, `persist`, and the interval season/lifecycle keys) ride on load-time defaults with no further bumps.
+
+For oneshot chores, `schedule.actions` is an ordered list of Home Assistant actions. The list may be empty. Actions are persisted with the chore and are also exposed through the oneshot selector returned by `get_items`.
+During execution, a oneshot with actions may expose `actions_running` and `actions_failed` in its schedule representation for runtime state reporting.
 
 ## Lovelace Card
 
