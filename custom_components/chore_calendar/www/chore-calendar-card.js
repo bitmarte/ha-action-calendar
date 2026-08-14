@@ -527,14 +527,6 @@ function t(t,e,i,o){var n,s=arguments.length,a=s<3?e:null===o?o=Object.getOwnPro
             .computeLabel=${this._computeLabel}
             @value-changed=${this._onValueChanged}
           ></ha-form>
-          ${"oneshot"===this._data.chore_type&&Array.isArray(this._data.actions)&&this._data.actions.length>0?F`
-                  <div class="system-assignee">
-                    <span class="system-assignee-label">Assigned To</span>
-                    <span class="system-assignee-value">
-                      ${"Home Assistant"}
-                    </span>
-                  </div>
-                `:W}
           ${"scheduled"===this._data.chore_type?this._renderDateTimeRow("dtstart","Start:"):"oneshot"===this._data.chore_type?this._renderDateTimeRow("due_datetime","Due:"):W}
           ${"oneshot"===this._data.chore_type?F`
                   <chore-actions-editor
@@ -558,6 +550,14 @@ function t(t,e,i,o){var n,s=arguments.length,a=s<3?e:null===o?o=Object.getOwnPro
             .computeLabel=${this._computeLabel}
             @value-changed=${this._onValueChanged}
           ></ha-form>
+          ${"oneshot"===this._data.chore_type&&Array.isArray(this._data.actions)&&this._data.actions.length>0?F`
+                  <div class="system-assignee">
+                    <span class="system-assignee-label">Assigned To</span>
+                    <span class="system-assignee-value">
+                      ${"Home Assistant"}
+                    </span>
+                  </div>
+                `:W}
           <ha-form class="picker-loader" .hass=${this.hass} .schema=${ie} .data=${{}}></ha-form>
         </div>
         <div slot="footer" class="footer">

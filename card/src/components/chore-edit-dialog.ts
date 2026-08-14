@@ -426,18 +426,6 @@ export class ChoreEditDialog extends LitElement {
             .computeLabel=${this._computeLabel}
             @value-changed=${this._onValueChanged}
           ></ha-form>
-          ${this._data.chore_type === "oneshot" &&
-            Array.isArray(this._data.actions) &&
-            this._data.actions.length > 0
-              ? html`
-                  <div class="system-assignee">
-                    <span class="system-assignee-label">Assigned To</span>
-                    <span class="system-assignee-value">
-                      ${SYSTEM_ASSIGNEE_LABEL}
-                    </span>
-                  </div>
-                `
-              : nothing}
           ${this._data.chore_type === "scheduled"
               ? this._renderDateTimeRow("dtstart", "Start:")
               : this._data.chore_type === "oneshot"
@@ -467,6 +455,18 @@ export class ChoreEditDialog extends LitElement {
             .computeLabel=${this._computeLabel}
             @value-changed=${this._onValueChanged}
           ></ha-form>
+          ${this._data.chore_type === "oneshot" &&
+            Array.isArray(this._data.actions) &&
+            this._data.actions.length > 0
+              ? html`
+                  <div class="system-assignee">
+                    <span class="system-assignee-label">Assigned To</span>
+                    <span class="system-assignee-value">
+                      ${SYSTEM_ASSIGNEE_LABEL}
+                    </span>
+                  </div>
+                `
+              : nothing}
           <ha-form class="picker-loader" .hass=${this.hass} .schema=${PICKER_LOADER_SCHEMA} .data=${{}}></ha-form>
         </div>
         <div slot="footer" class="footer">
