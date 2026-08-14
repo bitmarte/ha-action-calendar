@@ -14,6 +14,10 @@ import "./chore-actions-editor";
 
 const DOMAIN = "chore_calendar";
 
+/** Assignee for one-shot chore with actions */
+const SYSTEM_ASSIGNEE = "chore_calendar.system";
+const SYSTEM_ASSIGNEE_LABEL = "Home Assistant";
+
 /** A configured target list the chore can be created on. */
 export interface TargetOption {
   value: string;
@@ -104,6 +108,7 @@ export class ChoreEditDialog extends LitElement {
   @state() private _error?: string;
   @state() private _loading = false;
   @state() private _confirmDelete = false;
+  @state() private _previousAssignedTo: string[] = [];
   private _seededFor?: string;
 
   static styles = css`
@@ -147,6 +152,24 @@ export class ChoreEditDialog extends LitElement {
     .delete {
       --mdc-theme-primary: var(--error-color);
     }
+    .system-assignee {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-top: 16px;
+      padding: 12px 0;
+    }
+
+    .system-assignee-label {
+      color: var(--secondary-text-color);
+      font-size: 14px;
+    }
+
+    .system-assignee-value {
+      color: var(--primary-text-color);
+      font-weight: 500;
+    }
   `;
 
   protected willUpdate(changed: Map<string, unknown>) {
@@ -157,6 +180,13 @@ export class ChoreEditDialog extends LitElement {
       if (key && key !== this._seededFor) {
         this._seededFor = key;
         this._data = this.item ? this._dataFromItem(this.item) : this._defaults();
+
+        const assignedTo = this._data.assigned_to;
+        this._previousAssignedTo =
+          Array.isArray(assignedTo) && !assignedTo.includes(SYSTEM_ASSIGNEE)
+            ? [...assignedTo].filter((value): value is string => typeof value === "string")
+            : [];
+
         this._error = undefined;
         this._confirmDelete = false;
       }
@@ -325,7 +355,22 @@ export class ChoreEditDialog extends LitElement {
     schema.push({ name: "pending_period", selector: { duration: {} } });
     schema.push({ name: "grace_period", selector: { duration: {} } });
     schema.push({ name: "trigger_entity", selector: { entity: { filter: { domain: "tag" } } } });
-    schema.push({ name: "assigned_to", selector: { entity: { multiple: true, filter: { domain: "person" } } } });
+    const hasAutomatedActions =
+      type === "oneshot" &&
+      Array.isArray(this._data.actions) &&
+      this._data.actions.length > 0;
+
+    if (!hasAutomatedActions) {
+      schema.push({
+        name: "assigned_to",
+        selector: {
+          entity: {
+            multiple: true,
+            filter: { domain: "person" },
+          },
+        },
+      });
+    }
     return schema;
   }
 
@@ -381,6 +426,18 @@ export class ChoreEditDialog extends LitElement {
             .computeLabel=${this._computeLabel}
             @value-changed=${this._onValueChanged}
           ></ha-form>
+          ${this._data.chore_type === "oneshot" &&
+            Array.isArray(this._data.actions) &&
+            this._data.actions.length > 0
+              ? html`
+                  <div class="system-assignee">
+                    <span class="system-assignee-label">Assigned To</span>
+                    <span class="system-assignee-value">
+                      ${SYSTEM_ASSIGNEE_LABEL}
+                    </span>
+                  </div>
+                `
+              : nothing}
           ${this._data.chore_type === "scheduled"
               ? this._renderDateTimeRow("dtstart", "Start:")
               : this._data.chore_type === "oneshot"
@@ -499,9 +556,17 @@ export class ChoreEditDialog extends LitElement {
     const prev = this._data;
     const next = { ...e.detail.value };
 
-      if (prev.chore_type === "oneshot" && next.chore_type === "oneshot") {
-        next.actions = prev.actions;
-      }
+    if (prev.chore_type === "oneshot" && next.chore_type === "oneshot") {
+      next.actions = prev.actions;
+    }
+    if (
+      prev.chore_type === "oneshot" &&
+      next.chore_type === "oneshot" &&
+      Array.isArray(prev.actions) &&
+      prev.actions.length > 0
+    ) {
+      next.assigned_to = [SYSTEM_ASSIGNEE];
+    }
 
     // Switching Interval → Scheduled can carry an interval-only frequency
     // ('minutely'/'hourly'); reset it to a valid scheduled frequency so the
@@ -759,12 +824,49 @@ export class ChoreEditDialog extends LitElement {
     this.dispatchEvent(new CustomEvent("edit-dialog-closed", { bubbles: true, composed: true }));
   }
 
-  private _onActionsChanged = (ev: CustomEvent<{ actions: ChoreAction[] }>) => {
-    this._data = {
-      ...this._data,
-      actions: ev.detail.actions,
+  private _applyActionAssignee(
+      data: FormData,
+      actions: ChoreAction[],
+    ): FormData {
+      if (actions.length > 0) {
+        return {
+          ...data,
+          assigned_to: [SYSTEM_ASSIGNEE],
+        };
+      }
+
+      return {
+        ...data,
+        assigned_to: [...this._previousAssignedTo],
+      };
+    }
+
+    private _onActionsChanged = (ev: CustomEvent<{ actions: ChoreAction[] }>) => {
+      const actions = ev.detail.actions;
+      const previousActions = Array.isArray(this._data.actions)
+        ? this._data.actions
+        : [];
+
+      // Capture the human assignee only when entering automated mode.
+      if (previousActions.length === 0 && actions.length > 0) {
+        const assignedTo = this._data.assigned_to;
+
+        this._previousAssignedTo =
+          Array.isArray(assignedTo) && !assignedTo.includes(SYSTEM_ASSIGNEE)
+            ? [...assignedTo].filter(
+                (value): value is string => typeof value === "string",
+              )
+            : [];
+      }
+
+      this._data = this._applyActionAssignee(
+        {
+          ...this._data,
+          actions,
+        },
+        actions,
+      );
     };
-  };
 
   private _onActionsValidationChanged = (
     ev: CustomEvent<{ valid: boolean }>,

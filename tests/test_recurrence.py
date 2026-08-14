@@ -262,14 +262,45 @@ def test_interval_round_trip(selector):
 
 
 def test_oneshot_selector():
-    """Oneshot decomposes to its due_datetime and persist flag."""
-    assert schedule_to_selector("oneshot", {"due_datetime": "2026-07-15T14:30:00", "persist": True}) == {
+    """Oneshot decomposes all stored fields into selector fields."""
+    actions = [
+        {
+            "action": "light.turn_on",
+            "target": {
+                "entity_id": "light.soggiorno",
+            },
+        },
+        {
+            "action": "notify.mobile_app_phone",
+            "data": {
+                "message": "Pulizia avviata",
+            },
+        },
+    ]
+
+    assert schedule_to_selector(
+        "oneshot",
+        {
+            "due_datetime": "2026-07-15T14:30:00",
+            "persist": True,
+            "actions": actions,
+        },
+    ) == {
         "due_datetime": "2026-07-15T14:30:00",
         "persist": True,
+        "actions": actions,
     }
-    assert schedule_to_selector("oneshot", {"due_datetime": None, "persist": False}) == {
+
+    assert schedule_to_selector(
+        "oneshot",
+        {
+            "due_datetime": None,
+            "persist": False,
+        },
+    ) == {
         "due_datetime": None,
         "persist": False,
+        "actions": [],
     }
 
 
